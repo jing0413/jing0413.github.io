@@ -12,20 +12,22 @@ body{background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang S
 .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .hd{display:flex;justify-content:space-between;align-items:flex-start}
 .hd h1{font-size:23px;font-weight:800;letter-spacing:.5px}
-.hd .date{text-align:right;font-size:12px;color:var(--sub);line-height:1.5}
+.hd .date{text-align:right;font-size:12px;color:var(--sub);line-height:1.5;cursor:pointer}
 .hd .date b{color:var(--txt)}
+.hd .date .ca{font-size:10px;color:var(--blue);margin-left:2px}
 .sumline{margin-top:8px;font-size:13px;color:var(--sub)}
 .sumline b{font-size:15px}
 .up{color:var(--red)}.down{color:var(--green)}
-/* 日历 */
-.cal{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
-.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.cal-head .ym{font-size:15px;font-weight:700}
-.cal-head button{background:#f0f2f6;border:none;border-radius:8px;width:30px;height:30px;font-size:16px;color:var(--sub);cursor:pointer}
-.cal-head button:active{opacity:.6}
-.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
-.cal-grid .wk{font-size:11px;color:var(--sub);padding:4px 0}
-.cal-grid .day{font-size:13px;padding:7px 0;border-radius:8px;color:#c4c9d4;cursor:default}
+/* 日历（默认隐藏，紧凑） */
+.cal{background:var(--card);border-radius:16px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.cal-head{display:flex;align-items:center;margin-bottom:8px}
+.cal-head .ym{flex:1;text-align:center;font-size:13px;font-weight:700}
+.cal-head button{background:#f0f2f6;border:none;border-radius:8px;width:28px;height:28px;font-size:15px;color:var(--sub);cursor:pointer}
+.cal-head button:disabled{opacity:.3;cursor:default}
+.cal-head .latest{width:auto;padding:0 10px;font-size:12px;color:var(--blue);background:#eef3ff}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.cal-grid .wk{font-size:10px;color:var(--sub);padding:3px 0}
+.cal-grid .day{font-size:12px;padding:6px 0;border-radius:7px;color:#c9cedb;cursor:default}
 .cal-grid .day.has{color:var(--txt);background:#f0f2f6;cursor:pointer;font-weight:600}
 .cal-grid .day.sel{background:var(--gold);color:#fff;font-weight:800}
 .cal-grid .day.latest::after{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:var(--red);margin-left:2px;vertical-align:2px}
@@ -80,16 +82,17 @@ footer{font-size:10px;color:#9aa1b0;text-align:center;line-height:1.8;margin-top
   <div class="card">
     <div class="hd">
       <h1>国家队ETF日报</h1>
-      <div class="date" id="hddate"></div>
+      <div class="date" id="hddate" onclick="toggleCal()"></div>
     </div>
     <div class="sumline" id="sumline"></div>
   </div>
 
-  <div class="cal">
+  <div class="cal" id="cal" style="display:none">
     <div class="cal-head">
-      <button onclick="shiftMonth(-1)">‹</button>
+      <button id="prevM" onclick="shiftMonth(-1)">‹</button>
       <div class="ym" id="calTitle"></div>
-      <button onclick="shiftMonth(1)">›</button>
+      <button id="nextM" onclick="shiftMonth(1)">›</button>
+      <button class="latest" onclick="goLatest()">回到最新</button>
     </div>
     <div class="cal-grid" id="calGrid"></div>
   </div>
@@ -104,9 +107,10 @@ footer{font-size:10px;color:#9aa1b0;text-align:center;line-height:1.8;margin-top
 </div>
 
 <script>
-let DATA = null;          // data.json
-let selDate = null;       // 当前选中日期
-let viewYM = null;        // 日历显示的年月
+let DATA = null;
+let selDate = null;
+let viewYM = null;
+let minMonth, maxMonth;
 
 const WK = ['日','一','二','三','四','五','六'];
 const fmtYi = v => (v/1e8).toFixed(0) + '亿';
@@ -114,14 +118,26 @@ const cls = v => v>=0 ? 'up' : 'down';
 const sign = v => (v>=0?'+':'') + v.toFixed(2);
 const dstr = d => {
   const [y,m,dd] = d.split('-').map(Number);
-  const wd = WK[new Date(y, m-1, dd).getDay()];
-  return `${m}月${dd}日 周${wd}`;
+  return `${m}月${dd}日 周${WK[new Date(y, m-1, dd).getDay()]}`;
 };
 
 async function init(){
   const r = await fetch('data.json');
   DATA = await r.json();
-  // 默认选最新一天
+  selDate = DATA.dates[DATA.dates.length - 1];
+  viewYM = selDate.slice(0,7);
+  minMonth = DATA.dates[0].slice(0,7);
+  maxMonth = DATA.dates[DATA.dates.length - 1].slice(0,7);
+  renderCal();
+  renderDay();
+}
+
+function toggleCal(){
+  const cal = document.getElementById('cal');
+  cal.style.display = cal.style.display === 'none' ? 'block' : 'none';
+}
+
+function goLatest(){
   selDate = DATA.dates[DATA.dates.length - 1];
   viewYM = selDate.slice(0,7);
   renderCal();
@@ -131,12 +147,16 @@ async function init(){
 function shiftMonth(k){
   const [y,m] = viewYM.split('-').map(Number);
   const nd = new Date(y, m-1+k, 1);
-  viewYM = nd.getFullYear() + '-' + String(nd.getMonth()+1).padStart(2,'0');
+  const nm = nd.getFullYear() + '-' + String(nd.getMonth()+1).padStart(2,'0');
+  if(nm < minMonth || nm > maxMonth) return;   // 只允许有数据的月份
+  viewYM = nm;
   renderCal();
 }
 
 function renderCal(){
   document.getElementById('calTitle').textContent = viewYM.replace('-','年') + '月';
+  document.getElementById('prevM').disabled = viewYM <= minMonth;
+  document.getElementById('nextM').disabled = viewYM >= maxMonth;
   const [y,m] = viewYM.split('-').map(Number);
   const first = new Date(y, m-1, 1).getDay();
   const days = new Date(y, m, 0).getDate();
@@ -157,13 +177,14 @@ function pick(d){
   viewYM = d.slice(0,7);
   renderCal();
   renderDay();
+  document.getElementById('cal').style.display = 'none';   // 选完自动收起
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
 function renderDay(){
   const d = DATA.daily[selDate];
   if(!d) return;
-  document.getElementById('hddate').innerHTML = `<b>${dstr(selDate)}</b><br>收盘复盘`;
+  document.getElementById('hddate').innerHTML = `<b>${dstr(selDate)}</b><br><span class="ca">📅 换日期</span>`;
   const volword = d.idx_volchg>5?'放量':(d.idx_volchg<-5?'缩量':'量能持平');
   document.getElementById('sumline').innerHTML =
     `上证指数 <b class="${cls(d.idx_pct)}">${d.idx_pct>0?'+':''}${d.idx_pct.toFixed(2)}%</b> ${volword}，沪市量能较前日 ${d.idx_volchg>0?'+':''}${d.idx_volchg.toFixed(1)}%`;
@@ -172,7 +193,6 @@ function renderDay(){
   const fireword = fire>0?'加码 ↑':'减码 ↓';
   const firecls = fire>0?'up':'down';
 
-  // 研判卡
   let concl = '';
   d.top_in.forEach(r=>{
     concl += `<div class="concl-item"><span class="badge">疑似增持</span><span class="nm">${r.name}<em class="cd">${r.code}</em></span><span class="vl up">+${r.chg.toFixed(2)}亿份</span></div>`;
@@ -182,7 +202,6 @@ function renderDay(){
   });
   if(!concl) concl = '<div style="color:var(--sub);font-size:12px">当日无明显份额变动信号。</div>';
 
-  // 份额排行双向条形
   const mx = Math.max(...d.shares.map(s=>Math.abs(s.chg)), 1);
   let bars = '';
   d.shares.forEach(r=>{
