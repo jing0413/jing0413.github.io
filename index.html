@@ -18,6 +18,10 @@ body{background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang S
 .sumline{margin-top:8px;font-size:13px;color:var(--sub)}
 .sumline b{font-size:15px}
 .up{color:var(--red)}.down{color:var(--green)}
+/* 页签 */
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 0;font-size:13px;font-weight:700;color:var(--sub);cursor:pointer}
+.tab.active{background:var(--blue);color:#fff;border-color:var(--blue)}
 /* 日历（默认隐藏，紧凑） */
 .cal{background:var(--card);border-radius:16px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .cal-head{display:flex;align-items:center;margin-bottom:8px}
@@ -75,29 +79,111 @@ body{background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang S
 .quote{background:#fff8e8;border-left:3px solid var(--gold);border-radius:0 10px 10px 0;padding:12px 14px;font-size:13px;line-height:1.8}
 footer{font-size:10px;color:#9aa1b0;text-align:center;line-height:1.8;margin-top:6px}
 .loading{padding:40px 0;text-align:center;color:var(--sub);font-size:13px}
+/* 区间资金流 */
+.range-sel{display:flex;align-items:flex-end;gap:8px;margin-top:10px}
+.range-sel-item{flex:1}
+.range-sel-item label{display:block;font-size:10px;color:var(--sub);margin-bottom:4px}
+.range-sel-item select{width:100%;padding:9px 6px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:13px;color:var(--txt)}
+.range-sep{color:var(--sub);font-size:12px;padding-bottom:9px}
+.r-total{display:flex;align-items:baseline;gap:6px;margin-top:6px}
+.r-total-num{font-size:34px;font-weight:800}
+.r-total-unit{font-size:13px;color:var(--sub)}
+.r-huanbi{margin-top:8px;font-size:12px;color:var(--sub);line-height:1.7}
+.r-huanbi b{font-weight:700}
+.r-sub{margin-top:4px;font-size:11px;color:var(--sub)}
+.r-note{background:#f6f7fa;border-radius:12px;padding:12px 14px;font-size:10px;color:var(--sub);line-height:1.8;margin-bottom:12px}
+.r-note b{color:var(--txt)}
+.leg{display:flex;gap:14px;font-size:10px;color:var(--sub);margin-top:6px;justify-content:center}
+.leg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:1px}
+.rank-row{display:flex;align-items:center;margin-bottom:11px;font-size:12px}
+.rank-no{flex:none;width:22px;height:22px;border-radius:6px;background:#f0f2f6;color:var(--sub);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-right:8px}
+.rank-no.top1{background:var(--gold);color:#fff}
+.rank-no.top2{background:#c0c6d0;color:#fff}
+.rank-no.top3{background:#c98a5b;color:#fff}
+.rank-body{flex:1;min-width:0}
+.rank-nm{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-nm em{font-style:normal;font-size:10px;color:var(--sub);font-weight:400;margin-left:5px}
+.rank-bar{height:8px;background:#f0f2f6;border-radius:4px;margin-top:5px;overflow:hidden}
+.rank-fill{height:100%;border-radius:4px}
+.rank-vl{flex:none;width:96px;text-align:right}
+.rank-vl .amt{font-weight:800;font-size:13px}
+.rank-vl .pct{font-size:10px;color:var(--sub);margin-top:1px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="card">
-    <div class="hd">
-      <h1>国家队ETF日报</h1>
-      <div class="date" id="hddate" onclick="toggleCal()"></div>
-    </div>
-    <div class="sumline" id="sumline"></div>
+  <div class="tabs">
+    <button id="tabDay" class="tab active" onclick="switchTab(0)">📅 单日日报</button>
+    <button id="tabRange" class="tab" onclick="switchTab(1)">📊 区间资金流</button>
   </div>
 
-  <div class="cal" id="cal" style="display:none">
-    <div class="cal-head">
-      <button id="prevM" onclick="shiftMonth(-1)">‹</button>
-      <div class="ym" id="calTitle"></div>
-      <button id="nextM" onclick="shiftMonth(1)">›</button>
-      <button class="latest" onclick="goLatest()">回到最新</button>
+  <div id="dayview">
+    <div class="card">
+      <div class="hd">
+        <h1>国家队ETF日报</h1>
+        <div class="date" id="hddate" onclick="toggleCal()"></div>
+      </div>
+      <div class="sumline" id="sumline"></div>
     </div>
-    <div class="cal-grid" id="calGrid"></div>
+
+    <div class="cal" id="cal" style="display:none">
+      <div class="cal-head">
+        <button id="prevM" onclick="shiftMonth(-1)">‹</button>
+        <div class="ym" id="calTitle"></div>
+        <button id="nextM" onclick="shiftMonth(1)">›</button>
+        <button class="latest" onclick="goLatest()">回到最新</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
+    <div id="content"><div class="loading">加载中…</div></div>
   </div>
 
-  <div id="content"><div class="loading">加载中…</div></div>
+  <div id="rangeview" style="display:none">
+    <div class="card">
+      <div class="h2">时间区间</div>
+      <div class="h2sub">自定义起止交易日（区间资金流入分析）</div>
+      <div class="range-sel">
+        <div class="range-sel-item">
+          <label>起始日期</label>
+          <select id="rStart" onchange="onRangeChange()"></select>
+        </div>
+        <span class="range-sep">至</span>
+        <div class="range-sel-item">
+          <label>结束日期</label>
+          <select id="rEnd" onchange="onRangeChange()"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="h2">区间总资金流入</div>
+      <div class="h2sub" id="rMeta">—</div>
+      <div class="r-total"><div class="r-total-num" id="rTotal">—</div><div class="r-total-unit">亿份</div></div>
+      <div class="r-huanbi" id="rHuanbi">—</div>
+      <div class="r-sub" id="rSub">—</div>
+    </div>
+
+    <div class="card">
+      <div class="h2">逐日净流入</div>
+      <div class="h2sub">名单ETF合计净申购 · 单位：亿份</div>
+      <div id="rTrend"></div>
+      <div class="leg"><span><i style="background:#e5484d"></i>净流入</span><span><i style="background:#0fa968"></i>净流出</span></div>
+    </div>
+
+    <div class="card">
+      <div class="h2">资金流入集中度排行</div>
+      <div class="h2sub">按区间净流入排序 · 标注排名与占总流入占比</div>
+      <div id="rRank"></div>
+    </div>
+
+    <div class="card">
+      <div class="h2">区间摘要</div>
+      <div class="quote" id="rSummary" style="margin-top:10px">—</div>
+    </div>
+
+    <div class="r-note" id="rNote">—</div>
+  </div>
 
   <footer>
     持仓口径：2025年末公开披露的国家队历史持仓（17只名单ETF）<br>
@@ -111,6 +197,7 @@ let DATA = null;
 let selDate = null;
 let viewYM = null;
 let minMonth, maxMonth;
+let tab = 0;
 
 const WK = ['日','一','二','三','四','五','六'];
 const fmtYi = v => (v/1e8).toFixed(0) + '亿';
@@ -130,6 +217,17 @@ async function init(){
   maxMonth = DATA.dates[DATA.dates.length - 1].slice(0,7);
   renderCal();
   renderDay();
+  initRange();
+}
+
+function switchTab(k){
+  tab = k;
+  document.getElementById('tabDay').classList.toggle('active', k===0);
+  document.getElementById('tabRange').classList.toggle('active', k===1);
+  document.getElementById('dayview').style.display = k===0 ? 'block' : 'none';
+  document.getElementById('rangeview').style.display = k===1 ? 'block' : 'none';
+  if(k===1) renderRange();
+  window.scrollTo({top:0});
 }
 
 function toggleCal(){
@@ -148,7 +246,7 @@ function shiftMonth(k){
   const [y,m] = viewYM.split('-').map(Number);
   const nd = new Date(y, m-1+k, 1);
   const nm = nd.getFullYear() + '-' + String(nd.getMonth()+1).padStart(2,'0');
-  if(nm < minMonth || nm > maxMonth) return;   // 只允许有数据的月份
+  if(nm < minMonth || nm > maxMonth) return;
   viewYM = nm;
   renderCal();
 }
@@ -177,7 +275,7 @@ function pick(d){
   viewYM = d.slice(0,7);
   renderCal();
   renderDay();
-  document.getElementById('cal').style.display = 'none';   // 选完自动收起
+  document.getElementById('cal').style.display = 'none';
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
@@ -249,6 +347,159 @@ function renderDay(){
       <div class="h2">一句话解读</div>
       <div class="quote" style="margin-top:10px">${d.jiedu}</div>
     </div>`;
+}
+
+/* ---------- 区间资金流 ---------- */
+let rStart = 0, rEnd = 0;
+
+function initRange(){
+  const selS = document.getElementById('rStart');
+  const selE = document.getElementById('rEnd');
+  selS.innerHTML = ''; selE.innerHTML = '';
+  DATA.dates.forEach((d,i)=>{
+    const opt = `<option value="${i}">${dstr(d)}</option>`;
+    selS.innerHTML += opt;
+    selE.innerHTML += opt;
+  });
+  rEnd = DATA.dates.length - 1;
+  rStart = Math.max(0, DATA.dates.length - 10);   // 默认近10个交易日
+  selS.value = rStart; selE.value = rEnd;
+}
+
+function onRangeChange(){
+  const s = parseInt(document.getElementById('rStart').value);
+  const e = parseInt(document.getElementById('rEnd').value);
+  if(s > e){
+    document.getElementById('rStart').value = e;
+    document.getElementById('rEnd').value = s;
+    rStart = e; rEnd = s;
+  } else { rStart = s; rEnd = e; }
+  renderRange();
+}
+
+function renderRange(){
+  if(!DATA) return;
+  const days = DATA.dates.slice(rStart, rEnd+1);
+  const len = days.length;
+
+  // 逐只ETF区间净流入合计（亿份）
+  const sum = {};
+  days.forEach(dt=>{
+    const dd = DATA.daily[dt];
+    (dd.shares||[]).forEach(s=>{
+      if(!sum[s.code]) sum[s.code] = {code:s.code, name:s.name, chg:0};
+      sum[s.code].chg += s.chg;
+    });
+  });
+  const rows = Object.values(sum).sort((a,b)=>b.chg-a.chg);
+  const total = rows.reduce((a,r)=>a+r.chg, 0);
+
+  // 环比：紧邻前一个等长区间
+  let prevTotal = null;
+  if(rStart >= len){
+    prevTotal = 0;
+    DATA.dates.slice(rStart-len, rStart).forEach(dt=>{
+      (DATA.daily[dt].shares||[]).forEach(s=>{ prevTotal += s.chg; });
+    });
+  }
+  // 区间成交额合计（亿元，量价估算）
+  const amtTotal = days.reduce((a,dt)=>a+(DATA.daily[dt].total||0), 0);
+
+  document.getElementById('rMeta').textContent = `${days[0]} 至 ${days[len-1]} · 共 ${len} 个交易日`;
+  const totalEl = document.getElementById('rTotal');
+  totalEl.textContent = (total>=0?'+':'') + total.toFixed(2);
+  totalEl.className = 'r-total-num ' + (total>=0?'up':'down');
+
+  let hb = '';
+  if(prevTotal === null){
+    hb = `环比：区间起点前无足够历史交易日，暂不计算环比`;
+  } else {
+    const diff = total - prevTotal;
+    const pct = prevTotal !== 0 ? (diff/Math.abs(prevTotal)*100) : null;
+    hb = `环比：较前 ${len} 个交易日（净流入 ${(prevTotal>=0?'+':'')+prevTotal.toFixed(2)} 亿份）`;
+    hb += ` <b class="${cls(diff)}">${diff>=0?'+':''}${diff.toFixed(2)} 亿份`;
+    if(pct !== null) hb += `（${pct>=0?'+':''}${pct.toFixed(1)}%）`;
+    hb += `</b>`;
+  }
+  document.getElementById('rHuanbi').innerHTML = hb;
+  document.getElementById('rSub').textContent = `区间名单ETF合计成交 ${fmtYi(amtTotal)}（量价估算）`;
+
+  renderTrend(days);
+
+  // 集中度排行（Top 8）
+  const topN = rows.slice(0, 8);
+  const maxAbs = Math.max(...topN.map(x=>Math.abs(x.chg)), 1);
+  let rankHtml = '';
+  topN.forEach((r,i)=>{
+    const w = Math.abs(r.chg)/maxAbs*100;
+    const color = r.chg>=0 ? 'linear-gradient(90deg,#e5484d,#ff8a5c)' : 'linear-gradient(90deg,#0fa968,#22c07e)';
+    const pct = total !== 0 ? (r.chg/total*100) : null;
+    const clsNo = i===0?'top1':(i===1?'top2':(i===2?'top3':''));
+    rankHtml += `<div class="rank-row">
+      <div class="rank-no ${clsNo}">${i+1}</div>
+      <div class="rank-body">
+        <div class="rank-nm">${r.name}<em>${r.code}</em></div>
+        <div class="rank-bar"><div class="rank-fill" style="width:${w.toFixed(1)}%;background:${color}"></div></div>
+      </div>
+      <div class="rank-vl">
+        <div class="amt ${cls(r.chg)}">${(r.chg>=0?'+':'')+r.chg.toFixed(2)}</div>
+        <div class="pct">${pct===null?'—':'占比 '+(pct>=0?'+':'')+pct.toFixed(1)+'%'}</div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('rRank').innerHTML = rankHtml || '<div style="color:var(--sub);font-size:12px">暂无数据</div>';
+
+  // 文字摘要
+  const pos = rows.filter(r=>r.chg>0);
+  const neg = rows.filter(r=>r.chg<0);
+  const top3 = pos.slice(0,3);
+  const top3sum = top3.reduce((a,r)=>a+r.chg,0);
+  const top3pct = total>0 ? (top3sum/total*100) : null;
+  let sumText = '';
+  if(total > 0){
+    sumText = `所选 ${len} 个交易日内，名单ETF合计净流入 <b class="up">+${total.toFixed(2)} 亿份</b>，其中 ${pos.length} 只净申购、${neg.length} 只净赎回。`;
+    if(top3.length){
+      sumText += `资金最集中流入 <b>${top3.map(r=>r.name).join('、')}</b>`;
+      if(top3pct !== null) sumText += `，三者合计贡献总净流入的 <b>${top3pct.toFixed(1)}%</b>`;
+      sumText += `。`;
+    }
+  } else if(total < 0){
+    sumText = `所选 ${len} 个交易日内，名单ETF整体净流出 <b class="down">${total.toFixed(2)} 亿份</b>，${neg.length} 只净赎回、${pos.length} 只净申购，未出现明显集中申购。`;
+  } else {
+    sumText = `所选 ${len} 个交易日内，名单ETF净流入约 0 亿份，申赎基本平衡。`;
+  }
+  document.getElementById('rSummary').innerHTML = sumText;
+
+  const cutoff = DATA.dates[DATA.dates.length-1];
+  document.getElementById('rNote').innerHTML =
+    `<b>统计口径</b>：资金净流入 = Σ 各ETF当日份额净变动（亿份）；份额为上交所/深交所每日清算数据（T+1）。环比 = 与紧邻前一等长区间对比。占比 = 单只ETF区间净流入 ÷ 全名单区间净流入合计。<br>
+     <b>数据截止</b>：${cutoff}（最新交易日）。份额增加≠一定是国家队买入，仅供研究参考，不构成投资建议。`;
+}
+
+function renderTrend(days){
+  const W=460, H=122, PAD=8, BL=H-22;
+  const vals = days.map(d=>DATA.daily[d].net_sub);
+  const maxAbs = Math.max(...vals.map(Math.abs), 1);
+  const bw = (W-2*PAD)/days.length;
+  let bars='';
+  vals.forEach((v,i)=>{
+    const h = Math.max(Math.abs(v)/maxAbs*(BL-PAD-4), v===0?0:2);
+    const x = PAD + i*bw + bw*0.18;
+    const w = bw*0.64;
+    const color = v>=0 ? '#e5484d' : '#0fa968';
+    const y = v>=0 ? BL-h : BL;
+    bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${color}" rx="1.5"/>`;
+  });
+  document.getElementById('rTrend').innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">
+      <line x1="${PAD}" y1="${BL}" x2="${W-PAD}" y2="${BL}" stroke="#c9cedb" stroke-width="1"/>
+      ${bars}
+      <g font-size="9" fill="#8a90a0">
+        <text x="${PAD}" y="${H-6}">${days[0].slice(5)}</text>
+        <text x="${W-PAD-40}" y="${H-6}">${days[days.length-1].slice(5)}</text>
+        <text x="${W-PAD-52}" y="${PAD+4}">峰值 ±${maxAbs.toFixed(0)}亿份</text>
+      </g>
+    </svg>`;
 }
 
 init();
