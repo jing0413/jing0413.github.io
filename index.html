@@ -157,23 +157,23 @@ footer{font-size:10px;color:#9aa1b0;text-align:center;line-height:1.8;margin-top
     </div>
 
     <div class="card">
-      <div class="h2">区间总资金流入</div>
+      <div class="h2">区间总资金净流入</div>
       <div class="h2sub" id="rMeta">—</div>
-      <div class="r-total"><div class="r-total-num" id="rTotal">—</div><div class="r-total-unit">亿份</div></div>
+      <div class="r-total"><div class="r-total-num" id="rTotal">—</div><div class="r-total-unit">亿元</div></div>
       <div class="r-huanbi" id="rHuanbi">—</div>
       <div class="r-sub" id="rSub">—</div>
     </div>
 
     <div class="card">
       <div class="h2">逐日净流入</div>
-      <div class="h2sub">名单ETF合计净申购 · 单位：亿份</div>
+      <div class="h2sub">名单ETF合计净流入金额 · 单位：亿元</div>
       <div id="rTrend"></div>
       <div class="leg"><span><i style="background:#e5484d"></i>净流入</span><span><i style="background:#0fa968"></i>净流出</span></div>
     </div>
 
     <div class="card">
       <div class="h2">资金流入集中度排行</div>
-      <div class="h2sub">按区间净流入排序 · 标注排名与占总流入占比</div>
+      <div class="h2sub">按净流入金额排序 · 标注排名与占总流入占比</div>
       <div id="rRank"></div>
     </div>
 
@@ -349,7 +349,7 @@ function renderDay(){
     </div>`;
 }
 
-/* ---------- 区间资金流 ---------- */
+/* ---------- 区间资金流（金额口径：亿元） ---------- */
 let rStart = 0, rEnd = 0;
 
 function initRange(){
@@ -382,24 +382,26 @@ function renderRange(){
   const days = DATA.dates.slice(rStart, rEnd+1);
   const len = days.length;
 
-  // 逐只ETF区间净流入合计（亿份）
+  // 逐只ETF区间净流入合计（金额亿元 amt + 份额亿份 chg）
   const sum = {};
   days.forEach(dt=>{
     const dd = DATA.daily[dt];
     (dd.shares||[]).forEach(s=>{
-      if(!sum[s.code]) sum[s.code] = {code:s.code, name:s.name, chg:0};
+      if(!sum[s.code]) sum[s.code] = {code:s.code, name:s.name, amt:0, chg:0};
+      sum[s.code].amt += (s.amt||0);
       sum[s.code].chg += s.chg;
     });
   });
-  const rows = Object.values(sum).sort((a,b)=>b.chg-a.chg);
-  const total = rows.reduce((a,r)=>a+r.chg, 0);
+  const rows = Object.values(sum).sort((a,b)=>b.amt-a.amt);
+  const total = rows.reduce((a,r)=>a+r.amt, 0);        // 净流入金额（亿元）
+  const totalChg = rows.reduce((a,r)=>a+r.chg, 0);     // 对应份额（亿份）
 
-  // 环比：紧邻前一个等长区间
+  // 环比：紧邻前一个等长区间（金额）
   let prevTotal = null;
   if(rStart >= len){
     prevTotal = 0;
     DATA.dates.slice(rStart-len, rStart).forEach(dt=>{
-      (DATA.daily[dt].shares||[]).forEach(s=>{ prevTotal += s.chg; });
+      (DATA.daily[dt].shares||[]).forEach(s=>{ prevTotal += (s.amt||0); });
     });
   }
   // 区间成交额合计（亿元，量价估算）
@@ -407,7 +409,7 @@ function renderRange(){
 
   document.getElementById('rMeta').textContent = `${days[0]} 至 ${days[len-1]} · 共 ${len} 个交易日`;
   const totalEl = document.getElementById('rTotal');
-  totalEl.textContent = (total>=0?'+':'') + total.toFixed(2);
+  totalEl.textContent = (total>=0?'+':'') + total.toFixed(1);
   totalEl.className = 'r-total-num ' + (total>=0?'up':'down');
 
   let hb = '';
@@ -416,24 +418,24 @@ function renderRange(){
   } else {
     const diff = total - prevTotal;
     const pct = prevTotal !== 0 ? (diff/Math.abs(prevTotal)*100) : null;
-    hb = `环比：较前 ${len} 个交易日（净流入 ${(prevTotal>=0?'+':'')+prevTotal.toFixed(2)} 亿份）`;
-    hb += ` <b class="${cls(diff)}">${diff>=0?'+':''}${diff.toFixed(2)} 亿份`;
+    hb = `环比：较前 ${len} 个交易日（净流入 ${(prevTotal>=0?'+':'')+prevTotal.toFixed(1)} 亿）`;
+    hb += ` <b class="${cls(diff)}">${diff>=0?'+':''}${diff.toFixed(1)} 亿`;
     if(pct !== null) hb += `（${pct>=0?'+':''}${pct.toFixed(1)}%）`;
     hb += `</b>`;
   }
   document.getElementById('rHuanbi').innerHTML = hb;
-  document.getElementById('rSub').textContent = `区间名单ETF合计成交 ${fmtYi(amtTotal)}（量价估算）`;
+  document.getElementById('rSub').textContent = `区间名单ETF合计成交 ${fmtYi(amtTotal)}（量价估算）· 对应份额净变动 ${(totalChg>=0?'+':'')+totalChg.toFixed(1)} 亿份`;
 
   renderTrend(days);
 
-  // 集中度排行（Top 8）
+  // 集中度排行（Top 8，按金额）
   const topN = rows.slice(0, 8);
-  const maxAbs = Math.max(...topN.map(x=>Math.abs(x.chg)), 1);
+  const maxAbs = Math.max(...topN.map(x=>Math.abs(x.amt)), 1);
   let rankHtml = '';
   topN.forEach((r,i)=>{
-    const w = Math.abs(r.chg)/maxAbs*100;
-    const color = r.chg>=0 ? 'linear-gradient(90deg,#e5484d,#ff8a5c)' : 'linear-gradient(90deg,#0fa968,#22c07e)';
-    const pct = total !== 0 ? (r.chg/total*100) : null;
+    const w = Math.abs(r.amt)/maxAbs*100;
+    const color = r.amt>=0 ? 'linear-gradient(90deg,#e5484d,#ff8a5c)' : 'linear-gradient(90deg,#0fa968,#22c07e)';
+    const pct = total !== 0 ? (r.amt/total*100) : null;
     const clsNo = i===0?'top1':(i===1?'top2':(i===2?'top3':''));
     rankHtml += `<div class="rank-row">
       <div class="rank-no ${clsNo}">${i+1}</div>
@@ -442,43 +444,43 @@ function renderRange(){
         <div class="rank-bar"><div class="rank-fill" style="width:${w.toFixed(1)}%;background:${color}"></div></div>
       </div>
       <div class="rank-vl">
-        <div class="amt ${cls(r.chg)}">${(r.chg>=0?'+':'')+r.chg.toFixed(2)}</div>
+        <div class="amt ${cls(r.amt)}">${(r.amt>=0?'+':'')+r.amt.toFixed(1)}亿</div>
         <div class="pct">${pct===null?'—':'占比 '+(pct>=0?'+':'')+pct.toFixed(1)+'%'}</div>
       </div>
     </div>`;
   });
   document.getElementById('rRank').innerHTML = rankHtml || '<div style="color:var(--sub);font-size:12px">暂无数据</div>';
 
-  // 文字摘要
-  const pos = rows.filter(r=>r.chg>0);
-  const neg = rows.filter(r=>r.chg<0);
+  // 文字摘要（金额）
+  const pos = rows.filter(r=>r.amt>0);
+  const neg = rows.filter(r=>r.amt<0);
   const top3 = pos.slice(0,3);
-  const top3sum = top3.reduce((a,r)=>a+r.chg,0);
+  const top3sum = top3.reduce((a,r)=>a+r.amt,0);
   const top3pct = total>0 ? (top3sum/total*100) : null;
   let sumText = '';
   if(total > 0){
-    sumText = `所选 ${len} 个交易日内，名单ETF合计净流入 <b class="up">+${total.toFixed(2)} 亿份</b>，其中 ${pos.length} 只净申购、${neg.length} 只净赎回。`;
+    sumText = `所选 ${len} 个交易日内，名单ETF合计净流入 <b class="up">+${total.toFixed(1)} 亿元</b>（约 ${(totalChg>=0?'+':'')+totalChg.toFixed(1)} 亿份），其中 ${pos.length} 只净申购、${neg.length} 只净赎回。`;
     if(top3.length){
       sumText += `资金最集中流入 <b>${top3.map(r=>r.name).join('、')}</b>`;
       if(top3pct !== null) sumText += `，三者合计贡献总净流入的 <b>${top3pct.toFixed(1)}%</b>`;
       sumText += `。`;
     }
   } else if(total < 0){
-    sumText = `所选 ${len} 个交易日内，名单ETF整体净流出 <b class="down">${total.toFixed(2)} 亿份</b>，${neg.length} 只净赎回、${pos.length} 只净申购，未出现明显集中申购。`;
+    sumText = `所选 ${len} 个交易日内，名单ETF整体净流出 <b class="down">${total.toFixed(1)} 亿元</b>，${neg.length} 只净赎回、${pos.length} 只净申购，未出现明显集中申购。`;
   } else {
-    sumText = `所选 ${len} 个交易日内，名单ETF净流入约 0 亿份，申赎基本平衡。`;
+    sumText = `所选 ${len} 个交易日内，名单ETF净流入约 0 亿元，申赎基本平衡。`;
   }
   document.getElementById('rSummary').innerHTML = sumText;
 
   const cutoff = DATA.dates[DATA.dates.length-1];
   document.getElementById('rNote').innerHTML =
-    `<b>统计口径</b>：资金净流入 = Σ 各ETF当日份额净变动（亿份）；份额为上交所/深交所每日清算数据（T+1）。环比 = 与紧邻前一等长区间对比。占比 = 单只ETF区间净流入 ÷ 全名单区间净流入合计。<br>
+    `<b>统计口径</b>：资金净流入金额（亿元）= Σ(各ETF当日份额净变动 亿份 × 当日收盘价 元)，收盘价≈净值；份额为上交所/深交所每日清算数据（T+1）。环比 = 与紧邻前一等长区间对比。占比 = 单只ETF区间净流入金额 ÷ 全名单区间净流入金额合计。<br>
      <b>数据截止</b>：${cutoff}（最新交易日）。份额增加≠一定是国家队买入，仅供研究参考，不构成投资建议。`;
 }
 
 function renderTrend(days){
   const W=460, H=122, PAD=8, BL=H-22;
-  const vals = days.map(d=>DATA.daily[d].net_sub);
+  const vals = days.map(d=>DATA.daily[d].net_amt);
   const maxAbs = Math.max(...vals.map(Math.abs), 1);
   const bw = (W-2*PAD)/days.length;
   let bars='';
@@ -497,7 +499,7 @@ function renderTrend(days){
       <g font-size="9" fill="#8a90a0">
         <text x="${PAD}" y="${H-6}">${days[0].slice(5)}</text>
         <text x="${W-PAD-40}" y="${H-6}">${days[days.length-1].slice(5)}</text>
-        <text x="${W-PAD-52}" y="${PAD+4}">峰值 ±${maxAbs.toFixed(0)}亿份</text>
+        <text x="${W-PAD-56}" y="${PAD+4}">峰值 ±${maxAbs.toFixed(0)}亿元</text>
       </g>
     </svg>`;
 }
